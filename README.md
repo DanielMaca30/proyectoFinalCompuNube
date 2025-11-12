@@ -4,6 +4,13 @@ Dataset: Tesla deliveries & production (2015–2025)
 
 ---
 
+## 🎯 Objetivo
+Levantar un stack local con Docker, ingestar un dataset de Tesla, construir dashboards y demostrar:
+1) **Alertas por umbral** (backlog alto)  
+2) **Detección de anomalías (Machine Learning)** en Kibana
+
+---
+
 ## 📁 Estructura del repo
 .
 ├─ docker-compose.yml
@@ -20,7 +27,11 @@ Dataset: Tesla deliveries & production (2015–2025)
 ├─ 01_index_template.json
 ├─ 02_transform.json
 └─ 03_verify.http
-text> **Nota:** Los comandos de Dev Tools también están aquí abajo para copiarlos directo en Kibana.
+
+yaml
+Copiar código
+
+> **Nota:** Los comandos de Dev Tools también están aquí abajo para copiarlos directo en Kibana.
 
 ---
 
@@ -31,23 +42,26 @@ text> **Nota:** Los comandos de Dev Tools también están aquí abajo para copia
 
 ---
 
-## 🧰 PARA PONERLO A FUNCIONAR:
+## 🚀 Puesta en marcha (5–8 min)
+
 1) **Clonar y levantar**
 ```bash
 git clone https://github.com/<tu-usuario>/tesla-elk-pack.git
 cd tesla-elk-pack
 docker compose up -d
-
 Elasticsearch: http://localhost:9200
-Kibana: http://localhost:5601
 
+Kibana: http://localhost:5601
 
 Crear el Data View en Kibana
 Kibana → Analytics → Discover → Create data view → tesla-deliveries (time field: @timestamp).
+
 Cargar Template de índice (tipos correctos)
 Kibana → Dev Tools:
 
-textPUT _index_template/tesla_template
+http
+Copiar código
+PUT _index_template/tesla_template
 {
   "index_patterns": ["tesla-deliveries*"],
   "template": {
@@ -77,28 +91,34 @@ textPUT _index_template/tesla_template
     }
   }
 }
-
 Ingesta (Logstash)
 
-
 El pipeline lee data/tesla_deliveries_dataset_2015_2025.csv y calcula:
+
 @timestamp (primer día de cada mes)
+
 revenue_usd = Estimated_Deliveries * Avg_Price_USD
+
 backlog_units = Production_Units - Estimated_Deliveries
+
 delivery_rate = Estimated_Deliveries / Production_Units
 
 Si Logstash ya estaba corriendo, reinícialo:
 
-textdocker restart ls01
-
+bash
+Copiar código
+docker restart ls01
 Verificar
 
-textGET _cat/indices/tesla-*?v
+http
+Copiar código
+GET _cat/indices/tesla-*?v
 GET tesla-deliveries/_search?size=1&sort=@timestamp:desc
-
 Transform mensual (Region + Model)
 
-textPUT _transform/tesla_monthly_region_model
+http
+Copiar código
+PUT _transform/tesla_monthly_region_model
 {
   "source": { "index": ["tesla-deliveries"] },
   "dest":   { "index": "tesla-monthly-region-model" },
@@ -121,33 +141,47 @@ textPUT _transform/tesla_monthly_region_model
 }
 POST _transform/tesla_monthly_region_model/_start
 📊 Dashboard (rápido)
-
 Analytics → Discover: valida los campos.
+
 Crea visualizaciones Lens (sumas, promedios, series por Region/Model).
+
 Agrega el panel de ML: Dashboard → Add panel → Machine Learning → Anomaly swim lane → elige tu job.
 
 🚨 Alerta de “Backlog alto (90 días)”
 Create rule → Index threshold
 
 Index: tesla-deliveries
+
 When sum of: backlog_units
+
 Over: all documents
+
 Is above: 1000
+
 For the last: 90 days
 Actions
+
 For each alert → On status changes
+
 Run when = Threshold met → Email (SMTP)
+
 Run when = Recovered → Email (opcional)
+
 (Opcional) Throttle: 1 h
 
 En kibana/config/kibana.yml ya están las 3 encryption keys y xpack.actions.allowedHosts: ["smtp.gmail.com"].
+
 🤖 Detección de anomalías (ML)
 Analytics → Machine Learning → Anomaly detection → Create job
 
 Wizard: Multi-metric
+
 Metric: Sum(backlog_units)
+
 Bucket span: 30d
+
 Influencers: Region
+
 Start datafeed
 
 Anomaly Explorer
@@ -158,17 +192,21 @@ Usa el slider de Severity; abre una celda para ver Actual vs Typical.
 Create rule → Machine Learning → Anomaly detection
 
 Job: el creado arriba
+
 Result type: record
+
 Severity: ≥ 60 (ajusta según tus resultados)
+
 On status changes + Run when Anomaly detected / Recovered.
 
 🧹 Limpieza / Reset
-
 Parar contenedores: docker compose down
+
 Borrar datos (índices y volumen): docker compose down -v (¡borra todo!)
 
 🐞 Problemas comunes
-
 No veo Region en “split field” (ML): ya lo manejamos como keyword, pero si creaste el índice antes del template, reindexa o borra índices y re-ingesta.
+
 No llegan correos: revisa On status changes, el conector SMTP y el rango de la regla.
+
 CSV no carga: valida ruta data/tesla_deliveries_dataset_2015_2025.csv y reinicia Logstash (docker restart ls01).
