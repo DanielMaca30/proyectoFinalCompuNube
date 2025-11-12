@@ -1,0 +1,2 @@
+- pipeline.id: tesla
+  path.config: "/usr/share/logstash/pipeline/01-tesla-etl.conf"

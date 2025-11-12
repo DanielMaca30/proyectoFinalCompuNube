@@ -1,0 +1,62 @@
+### 1) Template (asegura tipos correctos)
+PUT _index_template/tesla_template
+{
+  "index_patterns": ["tesla-deliveries*"],
+  "template": {
+    "mappings": {
+      "properties": {
+        "@timestamp":             { "type": "date" },
+        "Year":                   { "type": "integer" },
+        "Month":                  { "type": "integer" },
+        "year_month":             { "type": "keyword" },
+        "Region":                 { "type": "keyword" },
+        "Region_raw":             { "type": "keyword" },
+        "Model":                  { "type": "keyword" },
+        "Model_raw":              { "type": "keyword" },
+        "Source_Type":            { "type": "keyword" },
+        "Source_Type_raw":        { "type": "keyword" },
+        "Estimated_Deliveries":   { "type": "integer" },
+        "Production_Units":       { "type": "integer" },
+        "Avg_Price_USD":          { "type": "double" },
+        "Battery_Capacity_kWh":   { "type": "integer" },
+        "Range_km":               { "type": "integer" },
+        "CO2_Saved_tons":         { "type": "double" },
+        "Charging_Stations":      { "type": "integer" },
+        "revenue_usd":            { "type": "double" },
+        "backlog_units":          { "type": "integer" },
+        "delivery_rate":          { "type": "double" }
+      }
+    }
+  }
+}
+
+### 2) Transform (tendencias mensuales por Región y Modelo)
+PUT _transform/tesla_monthly_region_model
+{
+  "source": { "index": ["tesla-deliveries"] },
+  "dest":   { "index": "tesla-monthly-region-model" },
+  "pivot": {
+    "group_by": {
+      "month":  { "date_histogram": { "field": "@timestamp", "calendar_interval": "1M" } },
+      "Region": { "terms": { "field": "Region" } },
+      "Model":  { "terms": { "field": "Model" } }
+    },
+    "aggregations": {
+      "sum_deliveries": { "sum": { "field": "Estimated_Deliveries" } },
+      "sum_production": { "sum": { "field": "Production_Units" } },
+      "avg_price":      { "avg": { "field": "Avg_Price_USD" } },
+      "sum_revenue":    { "sum": { "field": "revenue_usd" } },
+      "avg_delivery_rate": { "avg": { "field": "delivery_rate" } },
+      "avg_battery_kwh":   { "avg": { "field": "Battery_Capacity_kWh" } }
+    }
+  },
+  "sync": { "time": { "field": "@timestamp", "delay": "10s" } }
+}
+
+# Arranca el transform
+POST _transform/tesla_monthly_region_model/_start
+
+### 3) Verificación rápida
+GET _cat/indices/tesla-*?v
+GET tesla-deliveries/_search?size=1&sort=@timestamp:desc
+GET tesla-monthly-region-model/_search?size=1&sort=month:desc

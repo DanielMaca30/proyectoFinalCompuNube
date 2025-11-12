@@ -1,0 +1,20 @@
+# ================== Kibana base configuration ==================
+server.name: kibana
+server.host: "0.0.0.0"
+
+# Dirección del nodo de Elasticsearch
+elasticsearch.hosts: [ "http://elasticsearch:9200" ]
+
+# ===== Claves de cifrado requeridas por Alerting / Reporting / Security =====
+xpack.encryptedSavedObjects.encryptionKey: "a_long_random_string_of_32_chars_1234567890abc"
+xpack.reporting.encryptionKey: "another_random_reporting_key_9876543210xyz"
+xpack.security.encryptionKey: "security_random_key_abcdef1234567890"
+
+# ===== Parámetros visuales opcionales =====
+telemetry.enabled: false
+newsfeed.enabled: false
+
+# Permitir desarrollo local
+server.publicBaseUrl: "http://localhost:5601"
+
+xpack.actions.allowedHosts: [ "smtp.gmail.com" ]

@@ -1,0 +1,11 @@
+# Docker / Elastic
+esdata/
+logs/
+*.ndjson
+# SO
+.DS_Store
+Thumbs.db
+# Credenciales locales
+.env
+# CSV grandes (>100MB) -> usa LFS o sube solo muestra
+data/*.zip
